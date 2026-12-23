@@ -15,6 +15,8 @@
       if (action.cards !== undefined && !Array.isArray(action.cards)) throw new Error('Popup benötigt eine Kartenliste (cards).');
       if (action.title !== undefined && typeof action.title !== 'string') throw new Error('Popup-Titel muss Text sein.');
       if (action.icon !== undefined && typeof action.icon !== 'string') throw new Error('Popup-Icon muss Text sein.');
+      if (action.condition !== undefined && (!action.condition || typeof action.condition !== 'object' || Array.isArray(action.condition) || typeof action.condition.entity !== 'string' || !/^[a-z_]+\.[a-z0-9_]+$/.test(action.condition.entity))) throw new Error('Popup-Bedingung benötigt eine gültige Entität.');
+      if (action.else_action !== undefined) checkAction(action.else_action, entity, readOnly);
     }
     if (action.action === 'toggle' && !TOGGLE.has(domain(entity || ''))) throw new Error('Diese Entität unterstützt hier kein Umschalten.');
     if (action.action === 'more-info' && !entity) throw new Error('Für Details bitte eine Entität auswählen.');
@@ -184,7 +186,10 @@
         if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')) { window.history.pushState(null, '', path); window.dispatchEvent(new Event('location-changed')); }
         return;
       }
-      if (action.action === 'popup') { this._openPopup(action, item); return; }
+      if (action.action === 'popup') {
+        if (action.condition && !this._conditionMet(action.condition)) { if (action.else_action) await this._executeAction(item, action.else_action, busyKey); return; }
+        this._openPopup(action, item); return;
+      }
       this._busy.add(busyKey); this._error = ''; this._render();
       try {
         if (action.action === 'toggle') await this._hass.callService(domain(item.entity), 'toggle', { entity_id: item.entity });
@@ -195,6 +200,14 @@
         }
       } catch (error) { this._error = `Aktion fehlgeschlagen: ${error.message || error}`; }
       finally { this._busy.delete(busyKey); this._render(); }
+    }
+    _conditionMet(condition) {
+      if (!condition) return true;
+      const state = this._hass?.states[condition.entity]?.state;
+      const inList = (value, set) => Array.isArray(set) ? set.includes(value) : value === set;
+      if (condition.state !== undefined && !inList(state, condition.state)) return false;
+      if (condition.state_not !== undefined && inList(state, condition.state_not)) return false;
+      return true;
     }
     _openPopup(action, item) {
       if (typeof document === 'undefined' || !document.body) return;
@@ -214,7 +227,7 @@
       backdrop.addEventListener('click', (event) => { if (event.target === backdrop) this._closePopup(); });
       this._popupKey = (event) => { if (event.key === 'Escape') this._closePopup(); };
       if (window.addEventListener) window.addEventListener('keydown', this._popupKey);
-      this._popup = backdrop; this._popupCards = [];
+      this._popup = backdrop; this._popupCards = []; this._popupTimers = new Set();
       document.body.append(backdrop);
       const cards = Array.isArray(action.cards) ? action.cards : [];
       if (cards.length && window.loadCardHelpers) {
@@ -227,12 +240,26 @@
               this._popupCards.push(card); body.append(card);
             } catch (error) { body.append(el('p', 'rcc-popup-error', error.message || String(error))); }
           }
+          // Lazily imported controls (switch toggles, button cards) only appear once their
+          // elements are defined and the card re-renders. An idle device may push no state
+          // update to trigger that, so nudge the cards with a fresh hass reference a few times.
+          for (const delay of [60, 240, 600]) {
+            const timer = setTimeout(() => {
+              this._popupTimers.delete(timer);
+              if (this._popup !== backdrop || !this._hass) return;
+              const snapshot = Object.assign({}, this._hass);
+              for (const card of this._popupCards) card.hass = snapshot;
+            }, delay);
+            this._popupTimers.add(timer);
+          }
         });
       }
     }
     _closePopup() {
       if (this._popupKey && window.removeEventListener) window.removeEventListener('keydown', this._popupKey);
       this._popupKey = null;
+      if (this._popupTimers) for (const timer of this._popupTimers) clearTimeout(timer);
+      this._popupTimers = new Set();
       if (this._popup && this._popup.remove) this._popup.remove();
       this._popup = null; this._popupCards = [];
     }

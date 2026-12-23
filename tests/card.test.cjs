@@ -19,9 +19,9 @@ function setup() {
   const registry=new Map();
   const body=new Element('body'), head=new Element('head');
   const document={createElement(tag) { return registry.has(tag) ? new (registry.get(tag))() : new Element(tag); }, body, head, getElementById(id) { return head.children.find(c=>c.id===id)||null; }};
-  const helperCards=[];
-  const window={ addEventListener(){}, removeEventListener(){}, loadCardHelpers:()=>Promise.resolve({createCardElement(config){const e=new Element(config.type||'card');e.config=config;helperCards.push(e);return e;}}) };
-  const context=vm.createContext({ HTMLElement:Element, document, customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)}, window, setTimeout, clearTimeout, CustomEvent:class { constructor(type,options) {this.type=type;Object.assign(this,options);} } });
+  const helperCards=[],navigations=[];
+  const window={ addEventListener(){}, removeEventListener(){}, dispatchEvent(){}, history:{pushState:(_a,_b,path)=>navigations.push(path)}, loadCardHelpers:()=>Promise.resolve({createCardElement(config){const e=new Element(config.type||'card');e.config=config;helperCards.push(e);return e;}}) };
+  const context=vm.createContext({ HTMLElement:Element, document, customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)}, window, setTimeout, clearTimeout, Event:class { constructor(type) {this.type=type;} }, CustomEvent:class { constructor(type,options) {this.type=type;Object.assign(this,options);} } });
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../room-control-card.js'),'utf8'),context);
   const card=new (registry.get('room-control-card'))();
   const calls=[];
@@ -32,7 +32,7 @@ function setup() {
   };
   const hass={states,callService:async(...args)=>calls.push(args)};
   card.hass=hass;
-  return {card,calls,hass,registry,window:context.window,document,body,head,helperCards};
+  return {card,calls,hass,registry,window:context.window,document,body,head,helperCards,navigations};
 }
 const flush=()=>new Promise(require('node:timers').setImmediate);
 function all(node) {return [node,...node.children.flatMap(all)];}
@@ -291,6 +291,20 @@ test('popup action opens an in-card dialog with configured cards and triggers no
   assert.equal(calls.length,0);
   card._closePopup();
   assert.equal(backdrop.removed,true);assert.equal(card._popup,null);
+});
+test('popup condition routes to else_action when unmet and opens the dialog when met',async()=>{
+  const {card,body,navigations,hass}=setup();
+  hass.states['binary_sensor.lauft']={entity_id:'binary_sensor.lauft',state:'on',attributes:{}};
+  const action={action:'popup',title:'W',condition:{entity:'binary_sensor.lauft',state:'off'},else_action:{action:'navigate',navigation_path:'/config/devices/device/abc'},cards:[{type:'entities',entities:['light.test']}]};
+  card.setConfig({devices:[{entity:'light.test',name:'W',action,hold_action:'none',icon_action:'none'}]});
+  await card._activate(card._config.devices[0]);await flush();
+  assert.equal(navigations.at(-1),'/config/devices/device/abc');
+  assert.equal(body.children.filter(n=>n.className==='rcc-popup-backdrop').length,0);
+  hass.states['binary_sensor.lauft'].state='off';card.hass=hass;
+  await card._activate(card._config.devices[0]);await flush();
+  assert.equal(body.children.filter(n=>n.className==='rcc-popup-backdrop').length,1);
+  assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',condition:{state:'off'}}}]}));
+  card._closePopup();
 });
 test('editor shows a note for popup actions and preserves them while editing other fields',()=>{
   const {registry,hass}=setup();const editor=new (registry.get('room-control-card-editor'))();editor.hass=hass;
