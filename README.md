@@ -1,6 +1,6 @@
 # Room Control Card
 
-Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.0. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
+Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.1. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
 
 ## Installation über den Marketplace
 
@@ -132,7 +132,27 @@ devices:
     hold_action: more-info
 ```
 
-`title` und `icon` sind optional; ohne `title` wird der Kachel- bzw. Entitätsname verwendet. `cards` ist eine Liste beliebiger HA-Kartenkonfigurationen.
+`title` und `icon` sind optional; ohne `title` wird der Kachel- bzw. Entitätsname verwendet. `cards` ist eine Liste beliebiger HA-Kartenkonfigurationen. Eingebettete Karten erhalten nach dem Öffnen mehrere Render-Anstöße, damit verzögert geladene Steuerelemente (Schalter-Toggles, Button-Karten) auch bei inaktiven Entitäten zuverlässig erscheinen.
+
+Optional lässt sich das Popup an eine Bedingung knüpfen. Mit `condition` (`entity` plus `state` oder `state_not`, jeweils Wert oder Liste) und `else_action` wird bei nicht erfüllter Bedingung statt des Popups die `else_action` ausgeführt. So öffnet die Kachel z. B. nur im Leerlauf das Popup und sonst die Geräteseite:
+
+```yaml
+action:
+  action: popup
+  title: Waschmaschine
+  condition:
+    entity: binary_sensor.waschmaschine_laeuft
+    state: "off"
+  else_action:
+    action: navigate
+    navigation_path: /config/devices/device/<geraete-id>
+  cards:
+    - type: entities
+      entities:
+        - entity: select.waschmaschine_programm
+```
+
+Nicht erfüllte Bedingung (inkl. Zustand `unknown`/`unavailable`, der nicht passt) führt zur `else_action`; ohne `else_action` passiert dann nichts. Die Bedingung wird beim Tippen ausgewertet.
 
 ## YAML-Beispiel
 

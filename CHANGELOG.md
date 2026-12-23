@@ -1,3 +1,8 @@
+# 0.3.1
+
+- Popup-Inhalt: eingebettete Karten erhalten nach dem Öffnen mehrere Render-Anstöße (frische `hass`-Referenz), damit verzögert geladene Steuerelemente wie Schalter-Toggles und Button-Karten zuverlässig erscheinen, auch wenn das Gerät im Leerlauf keine Statusänderung sendet.
+- Neue optionale Felder `condition` (`entity` plus `state`/`state_not`) und `else_action` an der `popup`-Aktion: Ist die Bedingung nicht erfüllt, wird statt des Popups die `else_action` ausgeführt (z. B. Navigation zur Geräteseite). So lässt sich „im Leerlauf Popup, sonst Geräteseite" abbilden.
+
 # 0.3.0
 
 - Neue Tipp-/Halte-Aktion `popup` für Geräte und Subbuttons: öffnet ein zentriertes Dialog-Overlay im Kartenlook (gleicher Hintergrund, Radius und Rahmen) mit Kopf (Titel + Icon + Schließen).
