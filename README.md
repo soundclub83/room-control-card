@@ -1,6 +1,6 @@
 # Room Control Card
 
-Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.5. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
+Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.6. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
 
 ## Installation über den Marketplace
 
@@ -153,6 +153,22 @@ action:
 ```
 
 Nicht erfüllte Bedingung (inkl. Zustand `unknown`/`unavailable`, der nicht passt) führt zur `else_action`; ohne `else_action` passiert dann nichts. Die Bedingung wird beim Tippen ausgewertet.
+
+`condition` darf auch eine Liste mehrerer Bedingungen sein. Das Popup öffnet sich dann nur, wenn **alle** erfüllt sind (UND-Verknüpfung) – z. B. nur bei Leerlauf *und* eingeschalteter Maschine:
+
+```yaml
+action:
+  action: popup
+  title: Waschmaschine
+  condition:
+    - entity: binary_sensor.waschmaschine_laeuft
+      state: "off"
+    - entity: binary_sensor.waschmaschine_betrieb
+      state: "on"
+  else_action:
+    action: navigate
+    navigation_path: /config/devices/device/<geraete-id>
+```
 
 Mit `notice` lässt sich oben im Popup ein Hinweis-Banner (Icon + Text) einblenden, solange eine Entität in einem bestimmten Zustand ist. Der Banner aktualisiert sich live, während das Popup offen ist:
 

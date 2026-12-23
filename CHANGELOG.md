@@ -1,3 +1,7 @@
+# 0.3.6
+
+- Die Popup-Bedingung (`condition`) akzeptiert jetzt auch eine Liste mehrerer Bedingungen. Das Popup öffnet sich nur, wenn **alle** erfüllt sind (UND-Verknüpfung); sonst greift `else_action`. So lässt sich z. B. „nur bei Leerlauf UND eingeschalteter Maschine" abbilden. Eine einzelne Bedingung funktioniert unverändert.
+
 # 0.3.5
 
 - Neues optionales Feld `notice` an der `popup`-Aktion: zeigt oben im Popup einen Hinweis-Banner (Icon + Text), solange eine Entität in einem bestimmten Zustand ist (`entity` plus `state`/`state_not`). Der Banner blendet sich live ein/aus, wenn sich der Zustand ändert.
