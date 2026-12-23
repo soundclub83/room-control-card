@@ -17,6 +17,12 @@
       if (action.icon !== undefined && typeof action.icon !== 'string') throw new Error('Popup-Icon muss Text sein.');
       if (action.condition !== undefined && (!action.condition || typeof action.condition !== 'object' || Array.isArray(action.condition) || typeof action.condition.entity !== 'string' || !/^[a-z_]+\.[a-z0-9_]+$/.test(action.condition.entity))) throw new Error('Popup-Bedingung benötigt eine gültige Entität.');
       if (action.else_action !== undefined) checkAction(action.else_action, entity, readOnly);
+      if (action.notice !== undefined) {
+        const n = action.notice;
+        if (!n || typeof n !== 'object' || Array.isArray(n) || typeof n.entity !== 'string' || !/^[a-z_]+\.[a-z0-9_]+$/.test(n.entity)) throw new Error('Popup-Hinweis benötigt eine gültige Entität.');
+        if (typeof n.text !== 'string' || !n.text) throw new Error('Popup-Hinweis benötigt einen Text.');
+        if (n.icon !== undefined && typeof n.icon !== 'string') throw new Error('Popup-Hinweis-Icon muss Text sein.');
+      }
     }
     if (action.action === 'toggle' && !TOGGLE.has(domain(entity || ''))) throw new Error('Diese Entität unterstützt hier kein Umschalten.');
     if (action.action === 'more-info' && !entity) throw new Error('Für Details bitte eine Entität auswählen.');
@@ -83,7 +89,7 @@
   function icon(value) { const node = el('ha-icon', 'icon'); node.setAttribute('icon', value); return node; }
   const popupCss = `
     .rcc-popup-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,16,22,.55);backdrop-filter:blur(2px);animation:rcc-fade .15s ease}
-    .rcc-popup{width:100%;max-width:460px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;color:var(--primary-text-color,#d5dee6);background:var(--ha-card-background,var(--card-background-color,linear-gradient(145deg,rgba(37,53,65,.98),rgba(22,34,44,.99))));border:1px solid rgba(155,180,200,.14);border-radius:var(--ha-card-border-radius,24px);box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rcc-pop .18s ease}
+    .rcc-popup{width:100%;max-width:460px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;color:var(--primary-text-color,#d5dee6);background:var(--design-weather-background,var(--ha-card-background,linear-gradient(145deg,rgba(37,53,65,.98),rgba(22,34,44,.99))));border:var(--design-weather-border,1px solid rgba(155,180,200,.14));border-radius:var(--design-weather-radius,var(--ha-card-border-radius,24px));box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rcc-pop .18s ease}
     .rcc-popup-header{display:flex;align-items:center;gap:12px;padding:16px 18px 12px}
     .rcc-popup-title{display:flex;align-items:center;gap:10px;flex:1;min-width:0;font-size:18px;font-weight:700}
     .rcc-popup-title ha-icon{--mdc-icon-size:22px;color:var(--primary-color)}
@@ -92,8 +98,10 @@
     .rcc-popup-close:hover{background:rgba(145,165,185,.22)}
     .rcc-popup-close:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .rcc-popup-close ha-icon{--mdc-icon-size:20px}
-    .rcc-popup-body{padding:0 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px;--ha-card-background:var(--room-control-item-background,rgba(145,165,185,.06));--ha-card-box-shadow:none;--ha-card-border-radius:16px;--ha-card-border-color:rgba(150,170,185,.12);--ha-card-border-width:1px;--ha-card-header-color:var(--primary-text-color);--mdc-theme-surface:var(--card-background-color,#1b2027);--mdc-menu-surface-opacity:1;--mdc-text-field-fill-color:rgba(145,165,185,.09);--mdc-select-fill-color:rgba(145,165,185,.09);--mdc-text-field-ink-color:var(--primary-text-color);--mdc-select-ink-color:var(--primary-text-color);--mdc-text-field-label-ink-color:var(--secondary-text-color);--mdc-select-label-ink-color:var(--secondary-text-color);--mdc-select-dropdown-icon-color:var(--secondary-text-color);--mdc-text-field-idle-line-color:rgba(150,170,185,.35);--mdc-text-field-hover-line-color:rgba(150,170,185,.6)}
+    .rcc-popup-body{padding:0 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px;--ha-card-background:var(--room-control-item-background,rgba(145,165,185,.06));--ha-card-box-shadow:none;--ha-card-border-radius:16px;--ha-card-border-color:rgba(150,170,185,.12);--ha-card-border-width:1px;--ha-card-header-color:var(--primary-text-color);--mdc-theme-surface:var(--design-surface,var(--card-background-color,#1f2c34));--mdc-menu-surface-opacity:1;--mdc-text-field-fill-color:transparent;--mdc-select-fill-color:transparent;--mdc-text-field-ink-color:var(--primary-text-color);--mdc-select-ink-color:var(--primary-text-color);--mdc-text-field-label-ink-color:var(--secondary-text-color);--mdc-select-label-ink-color:var(--secondary-text-color);--mdc-select-dropdown-icon-color:var(--secondary-text-color);--mdc-text-field-idle-line-color:var(--divider-color,rgba(255,255,255,.14));--mdc-text-field-hover-line-color:var(--secondary-text-color)}
     .rcc-popup-body>*{border-radius:16px;overflow:hidden}
+    .rcc-popup-notice{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(var(--rgb-warning-color,237,196,122),.14);border:1px solid rgba(var(--rgb-warning-color,237,196,122),.4);color:var(--primary-text-color,#d5dee6);font-size:13px;line-height:1.35}
+    .rcc-popup-notice ha-icon{--mdc-icon-size:20px;color:var(--warning-color,#edc47a);flex:none}
     .rcc-popup-error{color:var(--error-color,#db4437);font-size:13px;margin:4px 6px}
     @keyframes rcc-fade{from{opacity:0}to{opacity:1}}
     @keyframes rcc-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
@@ -143,6 +151,7 @@
     set hass(value) {
       const previous = this._hass; this._hass = value;
       if (this._popupCards) for (const card of this._popupCards) card.hass = value;
+      if (this._popupNotice) this._popupNotice.element.style.display = this._conditionMet(this._popupNotice.config) ? '' : 'none';
       const ids = this._config ? [...this._config.devices, ...this._config.statuses, ...this._config.subbuttons].map((item) => item.entity).filter(Boolean) : [];
       // Unrelated state updates must not interrupt a hold gesture or remove card-mod styles.
       if (!previous || previous.locale !== value.locale || ids.some((id) => previous.states[id] !== value.states[id])) this._render();
@@ -220,6 +229,14 @@
       close.addEventListener('click', () => this._closePopup());
       header.append(titleWrap, close);
       const body = el('div', 'rcc-popup-body');
+      this._popupNotice = null;
+      if (action.notice) {
+        const notice = el('div', 'rcc-popup-notice');
+        notice.append(icon(action.notice.icon || 'mdi:alert'), el('span', '', action.notice.text));
+        notice.style.display = this._conditionMet(action.notice) ? '' : 'none';
+        this._popupNotice = { element: notice, config: action.notice };
+        body.append(notice);
+      }
       dialog.append(header, body); backdrop.append(dialog);
       backdrop.addEventListener('click', (event) => { if (event.target === backdrop) this._closePopup(); });
       this._popupKey = (event) => { if (event.key === 'Escape') this._closePopup(); };
@@ -261,7 +278,7 @@
       if (this._popupTimers) for (const timer of this._popupTimers) clearTimeout(timer);
       this._popupTimers = new Set();
       if (this._popup && this._popup.remove) this._popup.remove();
-      this._popup = null; this._popupCards = [];
+      this._popup = null; this._popupCards = []; this._popupNotice = null;
     }
     _bindGesture(button, tap, hold) {
       let timer, held = false;
