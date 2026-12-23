@@ -1,3 +1,8 @@
+# 0.3.2
+
+- Popup wird jetzt im HA-App-Element (`home-assistant`) eingehängt statt als dessen Geschwister in `document.body`. Nur so erben eingebettete Karten das Theme und rendern verzögerte Steuerelemente wie Schalter-Toggles und Button-Karten zuverlässig (Behebung: fehlende Toggles/Start im Popup).
+- Popup-Inhalt stärker an das Kartendesign angepasst: eingebettete Karten erhalten den gedämpften, abgerundeten Kachel-Hintergrund der Karte (über `--ha-card-*`/`--card-background-color`), dezente Rahmen und etwas mehr Abstand.
+
 # 0.3.1
 
 - Popup-Inhalt: eingebettete Karten erhalten nach dem Öffnen mehrere Render-Anstöße (frische `hass`-Referenz), damit verzögert geladene Steuerelemente wie Schalter-Toggles und Button-Karten zuverlässig erscheinen, auch wenn das Gerät im Leerlauf keine Statusänderung sendet.

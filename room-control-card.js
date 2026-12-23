@@ -92,7 +92,8 @@
     .rcc-popup-close:hover{background:rgba(145,165,185,.22)}
     .rcc-popup-close:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .rcc-popup-close ha-icon{--mdc-icon-size:20px}
-    .rcc-popup-body{padding:0 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+    .rcc-popup-body{padding:0 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px;--ha-card-background:var(--room-control-item-background,rgba(145,165,185,.06));--ha-card-box-shadow:none;--ha-card-border-radius:16px;--ha-card-border-color:rgba(150,170,185,.12);--ha-card-border-width:1px;--card-background-color:var(--room-control-item-background,rgba(145,165,185,.06));--ha-card-header-color:var(--primary-text-color)}
+    .rcc-popup-body>*{border-radius:16px;overflow:hidden}
     .rcc-popup-error{color:var(--error-color,#db4437);font-size:13px;margin:4px 6px}
     @keyframes rcc-fade{from{opacity:0}to{opacity:1}}
     @keyframes rcc-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
@@ -210,7 +211,12 @@
       return true;
     }
     _openPopup(action, item) {
-      if (typeof document === 'undefined' || !document.body) return;
+      if (typeof document === 'undefined') return;
+      // Mount inside the HA app element (home-assistant), not as a sibling of it in
+      // document.body: embedded cards only inherit the theme (and render toggles,
+      // button cards, etc.) when they live inside the app's element subtree.
+      const mount = (document.querySelector && document.querySelector('home-assistant')) || document.body;
+      if (!mount) return;
       this._closePopup(); ensurePopupStyles();
       const backdrop = el('div', 'rcc-popup-backdrop');
       const dialog = el('div', 'rcc-popup');
@@ -228,7 +234,7 @@
       this._popupKey = (event) => { if (event.key === 'Escape') this._closePopup(); };
       if (window.addEventListener) window.addEventListener('keydown', this._popupKey);
       this._popup = backdrop; this._popupCards = []; this._popupTimers = new Set();
-      document.body.append(backdrop);
+      mount.append(backdrop);
       const cards = Array.isArray(action.cards) ? action.cards : [];
       if (cards.length && window.loadCardHelpers) {
         window.loadCardHelpers().then((helpers) => {
