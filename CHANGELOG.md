@@ -1,3 +1,8 @@
+# 0.3.5
+
+- Neues optionales Feld `notice` an der `popup`-Aktion: zeigt oben im Popup einen Hinweis-Banner (Icon + Text), solange eine Entität in einem bestimmten Zustand ist (`entity` plus `state`/`state_not`). Der Banner blendet sich live ein/aus, wenn sich der Zustand ändert.
+- Popup-Felder nutzen jetzt die Theme-Tokens: Auswahl-/Zeitfelder haben eine transparente Füllung (fügen sich in die Kachel ein) mit Text-/Mutedfarben und Trennlinien aus dem aktiven Theme; Dialograhmen, Rand und Radius orientieren sich an den `--design-weather-*`-Variablen, falls vorhanden (sonst unveränderte Fallbacks).
+
 # 0.3.4
 
 - Popup-Felder stärker ans Kartendesign angeglichen: eingebettete Auswahl- und Zeitfelder (z. B. Programm-Dropdown, „Fertig um") erhalten dezente, zum Kacheldesign passende Füll- und Textfarben (über die `--mdc-*`-Variablen).

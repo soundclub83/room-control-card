@@ -306,6 +306,20 @@ test('popup condition routes to else_action when unmet and opens the dialog when
   assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',condition:{state:'off'}}}]}));
   card._closePopup();
 });
+test('popup notice shows for the configured state and toggles live with hass',()=>{
+  const {card,hass}=setup();
+  hass.states['binary_sensor.rc']={entity_id:'binary_sensor.rc',state:'off',attributes:{}};
+  const action={action:'popup',notice:{entity:'binary_sensor.rc',state:'off',text:'Fernstart aus',icon:'mdi:alert'},cards:[]};
+  card.setConfig({devices:[{entity:'light.test',action,hold_action:'none',icon_action:'none'}]});
+  card._activate(card._config.devices[0]);
+  const notice=all(card.shadowRoot).find(n=>n.className==='rcc-popup-notice');
+  assert.ok(notice);assert.notEqual(notice.style.display,'none');
+  assert.ok(all(notice).some(n=>n.tagName==='span' && n.textContent==='Fernstart aus'));
+  hass.states['binary_sensor.rc'].state='on';card.hass=hass;
+  assert.equal(notice.style.display,'none');
+  card._closePopup();
+  assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',notice:{entity:'binary_sensor.rc'}}}]}));
+});
 test('editor shows a note for popup actions and preserves them while editing other fields',()=>{
   const {registry,hass}=setup();const editor=new (registry.get('room-control-card-editor'))();editor.hass=hass;
   editor.setConfig({devices:[{entity:'light.test',action:{action:'popup',title:'Waschmaschine',cards:[{type:'entities'}]}}]});

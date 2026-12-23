@@ -1,6 +1,6 @@
 # Room Control Card
 
-Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.4. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
+Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.5. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
 
 ## Installation über den Marketplace
 
@@ -153,6 +153,25 @@ action:
 ```
 
 Nicht erfüllte Bedingung (inkl. Zustand `unknown`/`unavailable`, der nicht passt) führt zur `else_action`; ohne `else_action` passiert dann nichts. Die Bedingung wird beim Tippen ausgewertet.
+
+Mit `notice` lässt sich oben im Popup ein Hinweis-Banner (Icon + Text) einblenden, solange eine Entität in einem bestimmten Zustand ist. Der Banner aktualisiert sich live, während das Popup offen ist:
+
+```yaml
+action:
+  action: popup
+  title: Waschmaschine
+  notice:
+    entity: binary_sensor.waschmaschine_intelligente_steuerung
+    state: "off"
+    text: Fernstart am Gerät nicht aktiv – „Smart Control" einschalten, sonst wird Starten abgelehnt.
+    icon: mdi:alert
+  cards:
+    - type: entities
+      entities:
+        - entity: select.waschmaschine_programm
+```
+
+`notice` nutzt `entity` plus `state` oder `state_not` (Wert oder Liste) wie `condition`. `text` ist Pflicht, `icon` optional (Vorgabe `mdi:alert`). Der Banner erscheint, wenn die Bedingung erfüllt ist.
 
 ## YAML-Beispiel
 
