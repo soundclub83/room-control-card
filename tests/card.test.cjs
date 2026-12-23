@@ -306,6 +306,20 @@ test('popup condition routes to else_action when unmet and opens the dialog when
   assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',condition:{state:'off'}}}]}));
   card._closePopup();
 });
+test('popup condition accepts a list and requires every entry (AND)',async()=>{
+  const {card,body,navigations,hass}=setup();
+  hass.states['binary_sensor.lauft']={entity_id:'binary_sensor.lauft',state:'off',attributes:{}};
+  hass.states['binary_sensor.betrieb']={entity_id:'binary_sensor.betrieb',state:'off',attributes:{}};
+  const action={action:'popup',title:'W',condition:[{entity:'binary_sensor.lauft',state:'off'},{entity:'binary_sensor.betrieb',state:'on'}],else_action:{action:'navigate',navigation_path:'/config/devices/device/abc'},cards:[]};
+  card.setConfig({devices:[{entity:'light.test',name:'W',action,hold_action:'none',icon_action:'none'}]});
+  await card._activate(card._config.devices[0]);await flush();
+  assert.equal(navigations.at(-1),'/config/devices/device/abc');
+  assert.equal(card.shadowRoot.children.filter(n=>n.className==='rcc-popup-backdrop').length,0);
+  hass.states['binary_sensor.betrieb'].state='on';card.hass=hass;
+  await card._activate(card._config.devices[0]);await flush();
+  assert.equal(card.shadowRoot.children.filter(n=>n.className==='rcc-popup-backdrop').length,1);
+  card._closePopup();
+});
 test('popup notice shows for the configured state and toggles live with hass',()=>{
   const {card,hass}=setup();
   hass.states['binary_sensor.rc']={entity_id:'binary_sensor.rc',state:'off',attributes:{}};

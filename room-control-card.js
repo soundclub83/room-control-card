@@ -15,7 +15,11 @@
       if (action.cards !== undefined && !Array.isArray(action.cards)) throw new Error('Popup benötigt eine Kartenliste (cards).');
       if (action.title !== undefined && typeof action.title !== 'string') throw new Error('Popup-Titel muss Text sein.');
       if (action.icon !== undefined && typeof action.icon !== 'string') throw new Error('Popup-Icon muss Text sein.');
-      if (action.condition !== undefined && (!action.condition || typeof action.condition !== 'object' || Array.isArray(action.condition) || typeof action.condition.entity !== 'string' || !/^[a-z_]+\.[a-z0-9_]+$/.test(action.condition.entity))) throw new Error('Popup-Bedingung benötigt eine gültige Entität.');
+      if (action.condition !== undefined) {
+        const list = Array.isArray(action.condition) ? action.condition : [action.condition];
+        const valid = (c) => c && typeof c === 'object' && !Array.isArray(c) && typeof c.entity === 'string' && /^[a-z_]+\.[a-z0-9_]+$/.test(c.entity);
+        if (!list.length || !list.every(valid)) throw new Error('Popup-Bedingung benötigt eine gültige Entität.');
+      }
       if (action.else_action !== undefined) checkAction(action.else_action, entity, readOnly);
       if (action.notice !== undefined) {
         const n = action.notice;
@@ -209,6 +213,7 @@
     }
     _conditionMet(condition) {
       if (!condition) return true;
+      if (Array.isArray(condition)) return condition.every((item) => this._conditionMet(item));
       const state = this._hass?.states[condition.entity]?.state;
       const inList = (value, set) => Array.isArray(set) ? set.includes(value) : value === set;
       if (condition.state !== undefined && !inList(state, condition.state)) return false;
