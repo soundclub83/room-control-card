@@ -1,3 +1,7 @@
+# 0.3.3
+
+- Popup wird jetzt im Shadow-Baum der Karte selbst eingehängt (stabiler Nachbar der `ha-card`, außerhalb deren `overflow`), statt im `home-assistant`-Element, das als Light-DOM angehängte Kinder nicht darstellt — dadurch ging in 0.3.2 gar kein Popup mehr auf. Das ist derselbe Einbettungskontext wie bei den Heizungs-/Lüfterkarten, in dem eingebettete Karten ihre Steuerelemente rendern. Popup-CSS liegt entsprechend im Shadow-Stylesheet.
+
 # 0.3.2
 
 - Popup wird jetzt im HA-App-Element (`home-assistant`) eingehängt statt als dessen Geschwister in `document.body`. Nur so erben eingebettete Karten das Theme und rendern verzögerte Steuerelemente wie Schalter-Toggles und Button-Karten zuverlässig (Behebung: fehlende Toggles/Start im Popup).
