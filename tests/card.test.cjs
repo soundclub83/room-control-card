@@ -13,10 +13,15 @@ class Element {
   removeAttribute(k) { delete this.attributes[k]; }
   addEventListener(k,fn) { this.listeners[k]=fn; }
   dispatchEvent(e) { this.events.push(e); return true; }
+  remove() { this.removed=true; }
 }
 function setup() {
   const registry=new Map();
-  const context=vm.createContext({ HTMLElement:Element, document:{createElement(tag) { return registry.has(tag) ? new (registry.get(tag))() : new Element(tag); }}, customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)}, window:{}, setTimeout, clearTimeout, CustomEvent:class { constructor(type,options) {this.type=type;Object.assign(this,options);} } });
+  const body=new Element('body'), head=new Element('head');
+  const document={createElement(tag) { return registry.has(tag) ? new (registry.get(tag))() : new Element(tag); }, body, head, getElementById(id) { return head.children.find(c=>c.id===id)||null; }};
+  const helperCards=[];
+  const window={ addEventListener(){}, removeEventListener(){}, loadCardHelpers:()=>Promise.resolve({createCardElement(config){const e=new Element(config.type||'card');e.config=config;helperCards.push(e);return e;}}) };
+  const context=vm.createContext({ HTMLElement:Element, document, customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)}, window, setTimeout, clearTimeout, CustomEvent:class { constructor(type,options) {this.type=type;Object.assign(this,options);} } });
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../room-control-card.js'),'utf8'),context);
   const card=new (registry.get('room-control-card'))();
   const calls=[];
@@ -27,8 +32,9 @@ function setup() {
   };
   const hass={states,callService:async(...args)=>calls.push(args)};
   card.hass=hass;
-  return {card,calls,hass,registry,window:context.window};
+  return {card,calls,hass,registry,window:context.window,document,body,head,helperCards};
 }
+const flush=()=>new Promise(require('node:timers').setImmediate);
 function all(node) {return [node,...node.children.flatMap(all)];}
 test('devices and statuses share one card; statuses can open details but never toggle',()=>{
   const {card}=setup();
@@ -262,4 +268,38 @@ test('configuration edits and service actions keep externally injected styling',
   const config=JSON.parse(JSON.stringify(card._config));config.name='After';card.setConfig(config);
   await card._activate(card._config.devices[0]);
   assert.equal(card._cardElement,boundary);assert.ok(card.shadowRoot.children.includes(style));assert.equal(all(card._content).find(n=>n.className==='title').textContent,'After');
+});
+test('popup actions validate and persist; statuses reject them',()=>{
+  const {card}=setup();
+  card.setConfig({devices:[{entity:'light.test',action:{action:'popup',cards:[{type:'entities',entities:['light.test']}]}}]});
+  assert.equal(card._config.devices[0].action.action,'popup');
+  assert.equal(card._config.devices[0].action.cards.length,1);
+  assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',cards:'nope'}}]}));
+  assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',title:5}}]}));
+  assert.throws(()=>card.setConfig({statuses:[{entity:'sensor.test',action:{action:'popup'}}]}));
+});
+test('popup action opens an in-card dialog with configured cards and triggers no service',async()=>{
+  const {card,calls,body,helperCards}=setup();
+  card.setConfig({devices:[{entity:'light.test',name:'Waschmaschine',action:{action:'popup',title:'Waschmaschine',icon:'mdi:washing-machine',cards:[{type:'entities',entities:['light.test']},{type:'button'}]},hold_action:'none',icon_action:'none'}]});
+  await card._activate(card._config.devices[0]);await flush();
+  const backdrop=body.children.find(n=>n.className==='rcc-popup-backdrop');
+  assert.ok(backdrop,'dialog added to document body');
+  assert.equal(helperCards.length,2);
+  assert.equal(helperCards[0].config.type,'entities');
+  assert.equal(helperCards[0].hass,card._hass);
+  assert.ok(all(backdrop).some(n=>n.className==='rcc-popup-heading' && n.textContent==='Waschmaschine'));
+  assert.equal(calls.length,0);
+  card._closePopup();
+  assert.equal(backdrop.removed,true);assert.equal(card._popup,null);
+});
+test('editor shows a note for popup actions and preserves them while editing other fields',()=>{
+  const {registry,hass}=setup();const editor=new (registry.get('room-control-card-editor'))();editor.hass=hass;
+  editor.setConfig({devices:[{entity:'light.test',action:{action:'popup',title:'Waschmaschine',cards:[{type:'entities'}]}}]});
+  assert.ok(all(editor.shadowRoot).some(n=>n.className==='hint' && /Popup/.test(n.textContent||'')));
+  const form=all(editor.shadowRoot).find(n=>n.tagName==='ha-form' && n.schema?.some(s=>s.selector?.ui_action));
+  assert.ok(form.schema.every(s=>s.name!=='action'));
+  form.listeners['value-changed']({stopPropagation(){},detail:{value:{...form.data,hold_action:{action:'more-info'}}}});
+  assert.equal(editor._config.devices[0].action.action,'popup');
+  assert.equal(editor._config.devices[0].action.cards.length,1);
+  assert.equal(editor._config.devices[0].hold_action.action,'more-info');
 });
