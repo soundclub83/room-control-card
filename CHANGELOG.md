@@ -1,3 +1,8 @@
+# 0.3.4
+
+- Popup-Felder stärker ans Kartendesign angeglichen: eingebettete Auswahl- und Zeitfelder (z. B. Programm-Dropdown, „Fertig um") erhalten dezente, zum Kacheldesign passende Füll- und Textfarben (über die `--mdc-*`-Variablen).
+- Das Dropdown-Menü ist jetzt deckend statt durchscheinend: Die translucent-Überschreibung von `--card-background-color` wurde entfernt und `--mdc-theme-surface` deckend gesetzt.
+
 # 0.3.3
 
 - Popup wird jetzt im Shadow-Baum der Karte selbst eingehängt (stabiler Nachbar der `ha-card`, außerhalb deren `overflow`), statt im `home-assistant`-Element, das als Light-DOM angehängte Kinder nicht darstellt — dadurch ging in 0.3.2 gar kein Popup mehr auf. Das ist derselbe Einbettungskontext wie bei den Heizungs-/Lüfterkarten, in dem eingebettete Karten ihre Steuerelemente rendern. Popup-CSS liegt entsprechend im Shadow-Stylesheet.
