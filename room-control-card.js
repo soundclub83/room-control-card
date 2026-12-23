@@ -98,10 +98,6 @@
     @keyframes rcc-fade{from{opacity:0}to{opacity:1}}
     @keyframes rcc-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
   `;
-  function ensurePopupStyles() {
-    if (typeof document === 'undefined' || !document.head || (document.getElementById && document.getElementById('rcc-popup-styles'))) return;
-    const style = el('style'); style.id = 'rcc-popup-styles'; style.textContent = popupCss; document.head.append(style);
-  }
   const css = `
     :host{display:block;color:var(--room-control-text,#d5dee6)}*{box-sizing:border-box}
     ha-card{padding:var(--room-control-padding,12px);border-radius:var(--room-control-radius,24px);background:var(--room-control-background,linear-gradient(145deg,rgba(37,53,65,.75),rgba(22,34,44,.94)));border:1px solid rgba(155,180,200,.10);box-shadow:0 6px 24px rgba(0,0,0,.10);overflow:hidden}
@@ -126,7 +122,7 @@
     constructor() {
       super(); this.attachShadow({ mode: 'open' }); this._busy = new Set(); this._timers = new Set();
       // Keep the styling boundary stable: card-mod attaches styles/subscriptions here.
-      this._cardStyle = el('style'); this._cardStyle.textContent = css;
+      this._cardStyle = el('style'); this._cardStyle.textContent = css + popupCss;
       this._cardElement = el('ha-card');
       this._content = el('div', 'content');
       this._cardElement.append(this._content);
@@ -211,13 +207,8 @@
       return true;
     }
     _openPopup(action, item) {
-      if (typeof document === 'undefined') return;
-      // Mount inside the HA app element (home-assistant), not as a sibling of it in
-      // document.body: embedded cards only inherit the theme (and render toggles,
-      // button cards, etc.) when they live inside the app's element subtree.
-      const mount = (document.querySelector && document.querySelector('home-assistant')) || document.body;
-      if (!mount) return;
-      this._closePopup(); ensurePopupStyles();
+      if (!this.shadowRoot) return;
+      this._closePopup();
       const backdrop = el('div', 'rcc-popup-backdrop');
       const dialog = el('div', 'rcc-popup');
       const header = el('div', 'rcc-popup-header');
@@ -234,7 +225,10 @@
       this._popupKey = (event) => { if (event.key === 'Escape') this._closePopup(); };
       if (window.addEventListener) window.addEventListener('keydown', this._popupKey);
       this._popup = backdrop; this._popupCards = []; this._popupTimers = new Set();
-      mount.append(backdrop);
+      // Mount inside the card's own shadow root (a stable sibling of ha-card, not
+      // inside its overflow). Embedded cards render their controls here — the same
+      // context the heating/fan cards use — and the fixed overlay escapes clipping.
+      this.shadowRoot.append(backdrop);
       const cards = Array.isArray(action.cards) ? action.cards : [];
       if (cards.length && window.loadCardHelpers) {
         window.loadCardHelpers().then((helpers) => {

@@ -282,7 +282,7 @@ test('popup action opens an in-card dialog with configured cards and triggers no
   const {card,calls,body,helperCards}=setup();
   card.setConfig({devices:[{entity:'light.test',name:'Waschmaschine',action:{action:'popup',title:'Waschmaschine',icon:'mdi:washing-machine',cards:[{type:'entities',entities:['light.test']},{type:'button'}]},hold_action:'none',icon_action:'none'}]});
   await card._activate(card._config.devices[0]);await flush();
-  const backdrop=body.children.find(n=>n.className==='rcc-popup-backdrop');
+  const backdrop=card.shadowRoot.children.find(n=>n.className==='rcc-popup-backdrop');
   assert.ok(backdrop,'dialog added to document body');
   assert.equal(helperCards.length,2);
   assert.equal(helperCards[0].config.type,'entities');
@@ -299,10 +299,10 @@ test('popup condition routes to else_action when unmet and opens the dialog when
   card.setConfig({devices:[{entity:'light.test',name:'W',action,hold_action:'none',icon_action:'none'}]});
   await card._activate(card._config.devices[0]);await flush();
   assert.equal(navigations.at(-1),'/config/devices/device/abc');
-  assert.equal(body.children.filter(n=>n.className==='rcc-popup-backdrop').length,0);
+  assert.equal(card.shadowRoot.children.filter(n=>n.className==='rcc-popup-backdrop').length,0);
   hass.states['binary_sensor.lauft'].state='off';card.hass=hass;
   await card._activate(card._config.devices[0]);await flush();
-  assert.equal(body.children.filter(n=>n.className==='rcc-popup-backdrop').length,1);
+  assert.equal(card.shadowRoot.children.filter(n=>n.className==='rcc-popup-backdrop').length,1);
   assert.throws(()=>card.setConfig({devices:[{entity:'light.test',action:{action:'popup',condition:{state:'off'}}}]}));
   card._closePopup();
 });
