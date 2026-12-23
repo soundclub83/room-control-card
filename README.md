@@ -1,6 +1,6 @@
 # Room Control Card
 
-Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.2.3. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
+Eine Home-Assistant-Dashboard-Karte für einen Raum oder Abschnitt: **Name, Geräte und Status / Sensoren gemeinsam in einer Karte**, mit visuellem Editor. Version 0.3.0. Optionale Subbuttons im Kartenkopf, kein zusätzliches Theme und keine fest eingebauten persönlichen Entitäten.
 
 ## Installation über den Marketplace
 
@@ -94,6 +94,45 @@ state_labels:
 ```
 
 Dies ändert ausschließlich die Anzeige, niemals den HA-Zustand. Ohne eigene Zuordnung verwendet die Karte für bekannte Bewegungs-, Rauch- und Tür-device_classes passende Texte; ansonsten die HA-Formatierung. Für Smoke kann z. B. `on: Alarm`, `off: Normal` explizit gesetzt werden.
+
+## Popup-Aktion
+
+Mit der Aktion `popup` öffnet eine Kachel (oder ein Subbutton) beim Tippen ein zentriertes Dialog-Overlay im Kartenlook, ohne auf eine andere Seite zu wechseln. Die Kachel selbst bleibt unverändert; nur ihre `action` (oder `hold_action`) wird auf `popup` gesetzt. Das Overlay hat einen Kopf mit Titel, optionalem Icon und Schließen-Schaltfläche und schließt per X, Klick auf den Hintergrund oder Esc.
+
+Der Inhalt sind frei konfigurierbare native HA-Karten unter `cards:`. Sie werden über `window.loadCardHelpers()` erstellt und laufend mit `hass` aktualisiert, verhalten sich also wie normale Dashboard-Karten.
+
+Die Aktion wird per YAML/Code konfiguriert. Der visuelle Editor zeigt für ein Feld mit `popup`-Aktion nur einen Hinweis und lässt die übrigen Felder (Halten, Icon-Aktionen) unverändert editierbar, sodass die Popup-Aktion beim Bearbeiten erhalten bleibt.
+
+```yaml
+devices:
+  - entity: device_tracker.waschmaschine
+    name: Waschmaschine
+    icon: mdi:washing-machine
+    action:
+      action: popup
+      title: Waschmaschine
+      icon: mdi:washing-machine
+      cards:
+        - type: entities
+          entities:
+            - entity: select.bad_waschmaschine_programm
+            - entity: switch.bad_waschmaschine_vorwasche
+            - entity: switch.bad_waschmaschine_intensiv
+            - entity: switch.bad_waschmaschine_blasen_einweichen
+        - type: button
+          entity: button.bad_waschmaschine_start
+          name: Starten
+          icon: mdi:play
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.bad_waschmaschine_start
+    hold_action: more-info
+```
+
+`title` und `icon` sind optional; ohne `title` wird der Kachel- bzw. Entitätsname verwendet. `cards` ist eine Liste beliebiger HA-Kartenkonfigurationen.
 
 ## YAML-Beispiel
 

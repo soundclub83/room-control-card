@@ -1,3 +1,9 @@
+# 0.3.0
+
+- Neue Tipp-/Halte-Aktion `popup` für Geräte und Subbuttons: öffnet ein zentriertes Dialog-Overlay im Kartenlook (gleicher Hintergrund, Radius und Rahmen) mit Kopf (Titel + Icon + Schließen).
+- Inhalt des Popups sind frei konfigurierbare native HA-Karten (`cards:`), die laufend mit `hass` aktualisiert werden. Schließen per X, Klick auf den Hintergrund oder Esc.
+- Die vorhandene Kachel bleibt unverändert; nur ihre Aktion wird auf `popup` gesetzt. Die Aktion wird per YAML/Code konfiguriert; der visuelle Editor zeigt dafür einen Hinweis und lässt die übrigen Felder unangetastet.
+
 # 0.2.3
 
 - Lüfterregler verwenden im ausgeschalteten und eingeschalteten Zustand dieselbe Grundfarbe wie die PI-Heating-Demand-Kacheln.

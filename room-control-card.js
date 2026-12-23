@@ -9,8 +9,13 @@
   const actionKind = (value) => actionObject(value)?.action || 'none';
   function checkAction(value, entity, readOnly = false) {
     const action = actionObject(value);
-    const allowed = readOnly ? ['none', 'more-info'] : ['none', 'more-info', 'toggle', 'perform-action', 'navigate'];
+    const allowed = readOnly ? ['none', 'more-info'] : ['none', 'more-info', 'toggle', 'perform-action', 'navigate', 'popup'];
     if (!action || !allowed.includes(action.action)) throw new Error('Ungültige Aktion für diesen Bereich.');
+    if (action.action === 'popup') {
+      if (action.cards !== undefined && !Array.isArray(action.cards)) throw new Error('Popup benötigt eine Kartenliste (cards).');
+      if (action.title !== undefined && typeof action.title !== 'string') throw new Error('Popup-Titel muss Text sein.');
+      if (action.icon !== undefined && typeof action.icon !== 'string') throw new Error('Popup-Icon muss Text sein.');
+    }
     if (action.action === 'toggle' && !TOGGLE.has(domain(entity || ''))) throw new Error('Diese Entität unterstützt hier kein Umschalten.');
     if (action.action === 'more-info' && !entity) throw new Error('Für Details bitte eine Entität auswählen.');
     if (action.action === 'perform-action' && action.perform_action && !/^[a-z_]+\.[a-z0-9_]+$/.test(action.perform_action)) throw new Error('Ungültiger Aktionsname.');
@@ -74,6 +79,26 @@
     return node;
   }
   function icon(value) { const node = el('ha-icon', 'icon'); node.setAttribute('icon', value); return node; }
+  const popupCss = `
+    .rcc-popup-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,16,22,.55);backdrop-filter:blur(2px);animation:rcc-fade .15s ease}
+    .rcc-popup{width:100%;max-width:460px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;color:var(--primary-text-color,#d5dee6);background:var(--ha-card-background,var(--card-background-color,linear-gradient(145deg,rgba(37,53,65,.98),rgba(22,34,44,.99))));border:1px solid rgba(155,180,200,.14);border-radius:var(--ha-card-border-radius,24px);box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rcc-pop .18s ease}
+    .rcc-popup-header{display:flex;align-items:center;gap:12px;padding:16px 18px 12px}
+    .rcc-popup-title{display:flex;align-items:center;gap:10px;flex:1;min-width:0;font-size:18px;font-weight:700}
+    .rcc-popup-title ha-icon{--mdc-icon-size:22px;color:var(--primary-color)}
+    .rcc-popup-heading{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rcc-popup-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:0;border-radius:999px;cursor:pointer;color:inherit;font:inherit;background:rgba(145,165,185,.12)}
+    .rcc-popup-close:hover{background:rgba(145,165,185,.22)}
+    .rcc-popup-close:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+    .rcc-popup-close ha-icon{--mdc-icon-size:20px}
+    .rcc-popup-body{padding:0 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+    .rcc-popup-error{color:var(--error-color,#db4437);font-size:13px;margin:4px 6px}
+    @keyframes rcc-fade{from{opacity:0}to{opacity:1}}
+    @keyframes rcc-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  `;
+  function ensurePopupStyles() {
+    if (typeof document === 'undefined' || !document.head || (document.getElementById && document.getElementById('rcc-popup-styles'))) return;
+    const style = el('style'); style.id = 'rcc-popup-styles'; style.textContent = popupCss; document.head.append(style);
+  }
   const css = `
     :host{display:block;color:var(--room-control-text,#d5dee6)}*{box-sizing:border-box}
     ha-card{padding:var(--room-control-padding,12px);border-radius:var(--room-control-radius,24px);background:var(--room-control-background,linear-gradient(145deg,rgba(37,53,65,.75),rgba(22,34,44,.94)));border:1px solid rgba(155,180,200,.10);box-shadow:0 6px 24px rgba(0,0,0,.10);overflow:hidden}
@@ -118,6 +143,7 @@
     setConfig(config) { this._config = normalize(config); this._render(); }
     set hass(value) {
       const previous = this._hass; this._hass = value;
+      if (this._popupCards) for (const card of this._popupCards) card.hass = value;
       const ids = this._config ? [...this._config.devices, ...this._config.statuses, ...this._config.subbuttons].map((item) => item.entity).filter(Boolean) : [];
       // Unrelated state updates must not interrupt a hold gesture or remove card-mod styles.
       if (!previous || previous.locale !== value.locale || ids.some((id) => previous.states[id] !== value.states[id])) this._render();
@@ -158,6 +184,7 @@
         if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')) { window.history.pushState(null, '', path); window.dispatchEvent(new Event('location-changed')); }
         return;
       }
+      if (action.action === 'popup') { this._openPopup(action, item); return; }
       this._busy.add(busyKey); this._error = ''; this._render();
       try {
         if (action.action === 'toggle') await this._hass.callService(domain(item.entity), 'toggle', { entity_id: item.entity });
@@ -168,6 +195,46 @@
         }
       } catch (error) { this._error = `Aktion fehlgeschlagen: ${error.message || error}`; }
       finally { this._busy.delete(busyKey); this._render(); }
+    }
+    _openPopup(action, item) {
+      if (typeof document === 'undefined' || !document.body) return;
+      this._closePopup(); ensurePopupStyles();
+      const backdrop = el('div', 'rcc-popup-backdrop');
+      const dialog = el('div', 'rcc-popup');
+      const header = el('div', 'rcc-popup-header');
+      const titleWrap = el('div', 'rcc-popup-title');
+      const popupIcon = action.icon || item.icon;
+      if (popupIcon) titleWrap.append(icon(popupIcon));
+      titleWrap.append(el('span', 'rcc-popup-heading', action.title || item.name || this._hass?.states[item.entity]?.attributes.friendly_name || 'Details'));
+      const close = el('button', 'rcc-popup-close'); close.type = 'button'; close.setAttribute('aria-label', 'Schließen'); close.append(icon('mdi:close'));
+      close.addEventListener('click', () => this._closePopup());
+      header.append(titleWrap, close);
+      const body = el('div', 'rcc-popup-body');
+      dialog.append(header, body); backdrop.append(dialog);
+      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) this._closePopup(); });
+      this._popupKey = (event) => { if (event.key === 'Escape') this._closePopup(); };
+      if (window.addEventListener) window.addEventListener('keydown', this._popupKey);
+      this._popup = backdrop; this._popupCards = [];
+      document.body.append(backdrop);
+      const cards = Array.isArray(action.cards) ? action.cards : [];
+      if (cards.length && window.loadCardHelpers) {
+        window.loadCardHelpers().then((helpers) => {
+          if (this._popup !== backdrop) return;
+          for (const config of cards) {
+            try {
+              const card = helpers.createCardElement(config);
+              if (this._hass) card.hass = this._hass;
+              this._popupCards.push(card); body.append(card);
+            } catch (error) { body.append(el('p', 'rcc-popup-error', error.message || String(error))); }
+          }
+        });
+      }
+    }
+    _closePopup() {
+      if (this._popupKey && window.removeEventListener) window.removeEventListener('keydown', this._popupKey);
+      this._popupKey = null;
+      if (this._popup && this._popup.remove) this._popup.remove();
+      this._popup = null; this._popupCards = [];
     }
     _bindGesture(button, tap, hold) {
       let timer, held = false;
@@ -181,7 +248,7 @@
       button.addEventListener('click', () => { cancel(); if (!held) tap(); held = false; });
       button.addEventListener('keydown', (event) => { if (event.key === 'F10' && event.shiftKey) { event.preventDefault(); hold(); } });
     }
-    disconnectedCallback() { for (const timer of this._timers) clearTimeout(timer); this._timers.clear(); }
+    disconnectedCallback() { for (const timer of this._timers) clearTimeout(timer); this._timers.clear(); this._closePopup(); }
     _bindSubbutton(button, item, index) {
       this._bindGesture(button, () => this._subAction(item, item.tap_action, index), () => this._subAction(item, item.hold_action, index));
     }
@@ -291,15 +358,24 @@
       input.addEventListener('change', () => onChange(input.value)); wrap.append(input); return wrap;
     }
     _actionsForm(item, fields, readOnly, onChange) {
-      const form = el('ha-form', 'field'); form.hass = this._hass;
-      const allowed = readOnly ? ['none', 'more-info'] : ['none', 'more-info', 'toggle', 'perform-action', 'navigate'];
-      const actions = allowed.filter((action) => action === 'more-info' ? Boolean(item.entity) : action === 'toggle' ? TOGGLE.has(domain(item.entity || '')) : true);
-      form.schema = fields.map(([name]) => ({ name, selector: { ui_action: { actions } } }));
-      form.data = Object.fromEntries(fields.map(([name]) => [name, actionObject(item[name])]));
-      form.context = { entity_id: item.entity };
-      form.computeLabel = (schema) => fields.find(([name]) => name === schema.name)?.[1] || schema.name;
-      form.addEventListener('value-changed', (event) => { event.stopPropagation(); onChange(event.detail.value); });
-      return form;
+      // A popup action is configured in YAML/code. Keep it out of the ha-form so editing
+      // other fields never rewrites it, and show a short note in its place.
+      const wrap = el('div');
+      const popupFields = fields.filter(([name]) => actionKind(item[name]) === 'popup');
+      const formFields = fields.filter(([name]) => actionKind(item[name]) !== 'popup');
+      for (const [, label] of popupFields) wrap.append(el('p', 'hint', `${label}: Popup (per YAML/Code konfiguriert, hier nicht editierbar)`));
+      if (formFields.length) {
+        const form = el('ha-form', 'field'); form.hass = this._hass;
+        const allowed = readOnly ? ['none', 'more-info'] : ['none', 'more-info', 'toggle', 'perform-action', 'navigate'];
+        const actions = allowed.filter((action) => action === 'more-info' ? Boolean(item.entity) : action === 'toggle' ? TOGGLE.has(domain(item.entity || '')) : true);
+        form.schema = formFields.map(([name]) => ({ name, selector: { ui_action: { actions } } }));
+        form.data = Object.fromEntries(formFields.map(([name]) => [name, actionObject(item[name])]));
+        form.context = { entity_id: item.entity };
+        form.computeLabel = (schema) => formFields.find(([name]) => name === schema.name)?.[1] || schema.name;
+        form.addEventListener('value-changed', (event) => { event.stopPropagation(); onChange(event.detail.value); });
+        wrap.append(form);
+      }
+      return wrap;
     }
     _stateColorEditor(body, item, update) {
       const section = el('fieldset'); section.append(el('legend', '', 'Farben nach Zustand (optional)'));
